@@ -169,32 +169,32 @@ def build_config(link, certificate=""):
     if protocol != "socks" and (not isinstance(identity, str) or not identity):
         raise ConfigError("节点缺少 UUID 或密码")
 
-    outbound = {"tag": "proxy", "protocol": protocol}
+    # Xray 新版出站配置直接使用 settings，已移除 vnext / servers / users 嵌套。
+    settings = {"address": server, "port": port}
+    outbound = {"tag": "proxy", "protocol": protocol, "settings": settings}
     if protocol in ("vless", "vmess"):
-        user = {"id": identity}
+        settings["id"] = identity
         if protocol == "vless":
-            user["encryption"] = query.get("encryption") or "none"
+            settings["encryption"] = query.get("encryption") or "none"
             if query.get("flow"):
-                user["flow"] = query["flow"]
+                settings["flow"] = query["flow"]
         else:
             try:
-                user["alterId"] = int(node.get("aid") or 0)
+                alter_id = int(node.get("aid") or 0)
             except (TypeError, ValueError):
                 raise ConfigError("VMess aid 应为整数") from None
-            user["security"] = node.get("scy") or "auto"
-        outbound["settings"] = {"vnext": [{"address": server, "port": port, "users": [user]}]}
-    else:
-        target = {"address": server, "port": port}
-        if protocol == "trojan":
-            target["password"] = identity
-        elif identity:
-            if ":" not in identity:
-                identity = decode_base64(identity)
-            username, separator, password = identity.partition(":")
-            if not separator or not username:
-                raise ConfigError("SOCKS5 认证应为 user:password 或其 Base64 编码")
-            target["users"] = [{"user": username, "pass": password}]
-        outbound["settings"] = {"servers": [target]}
+            if alter_id != 0:
+                raise ConfigError("仅支持 aid=0 的 VMess AEAD 链接")
+            settings["security"] = node.get("scy") or "auto"
+    elif protocol == "trojan":
+        settings["password"] = identity
+    elif identity:
+        if ":" not in identity:
+            identity = decode_base64(identity)
+        username, separator, password = identity.partition(":")
+        if not separator or not username:
+            raise ConfigError("SOCKS5 认证应为 user:password 或其 Base64 编码")
+        settings.update({"user": username, "pass": password})
     if protocol != "socks":
         outbound["streamSettings"] = stream_settings(
             query, server, "tls" if protocol == "trojan" else "none", certificate

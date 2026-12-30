@@ -23,7 +23,7 @@
 `NODE_LINK` 支持以下任意一种代理协议的完整分享链接（不配置则直连）：
 
 - **VLESS**：`vless://uuid@server:port?security=tls&sni=...&type=xhttp&path=...&alpn=h3&mode=auto`
-- **VMess**：`vmess://base64encoded...`
+- **VMess**：`vmess://base64encoded...`（AEAD，`aid=0`）
 - **Trojan**：`trojan://password@server:port?sni=...&type=ws&...`
 - **SOCKS5**：`socks5://user:pass@server:port` 或 `socks://user:pass@server:port`
 
@@ -40,7 +40,9 @@
 
 证书指纹会写入 Xray 的 `pinnedPeerCertSha256`。`fp=chrome` 是 TLS 客户端指纹，证书指纹请填写到 `NODE_CERT_SHA256`。带 `allowInsecure=1` / `insecure=1` 的 TLS 链接需要提供证书指纹；使用公开 CA 签发的有效证书时可省略证书指纹。服务端重新生成自签证书后，需要同步更新此 Secret。
 
-工作流继续使用 Windows runner，默认通过官方 `releases/latest/download` 入口下载 Xray 最新发布的 Windows x64 版本。仓库 **Variables** 中的 `XRAY_VERSION` 可留空或设为 `latest`；若需固定版本，请填写官方 Releases 中已发布且包含 `Xray-windows-64.zip` 的标签。若之前设置了 `v26.10.10` 并遇到 404，请清空此变量或改为 `latest`。
+工作流继续使用 Windows runner，默认固定下载官方 Xray `v26.12.22` 的 Windows x64 版本。转换器已适配新版出站的扁平 `settings` 格式，不再生成旧的 `vnext` / `servers` 嵌套结构。
+
+仓库 **Variables** 中的 `XRAY_VERSION` 留空即可使用默认版本；也可设为其他官方已发布且包含 `Xray-windows-64.zip` 的版本号，或主动设为 `latest` 跟随最新发布。若之前设置了不存在的版本或 `latest`，建议删除此变量或改为 `v26.12.22`，避免自动升级带来的配置兼容问题。
 
 初始化会先生成和校验配置，再通过本地 HTTP 代理实际请求外网；配置了 `NODE_LINK` 后，代理初始化失败会停止登录步骤。未配置 `NODE_LINK` 时使用直连。运行结束自动清理 Xray 进程和 `.xray` 临时目录。
 

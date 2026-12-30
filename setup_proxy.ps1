@@ -38,10 +38,11 @@ try {
         throw "Xray 配置生成失败，请检查 NODE_LINK 和 NODE_CERT_SHA256"
     }
 
-    # 默认使用官方最新发布下载入口；XRAY_VERSION 可指定官方已发布的版本。
-    $version = if ($env:XRAY_VERSION) { $env:XRAY_VERSION.Trim() } else { "latest" }
+    # 默认固定本次成功下载的官方版本，避免自动升级改变配置格式。
+    $version = if ($env:XRAY_VERSION) { $env:XRAY_VERSION.Trim() } else { "v26.12.22" }
     $zipPath = Join-Path $runtimeDir "Xray-windows-64.zip"
-    if ([string]::IsNullOrWhiteSpace($version) -or $version -eq "latest") {
+    if ([string]::IsNullOrWhiteSpace($version)) { $version = "v26.12.22" }
+    if ($version -eq "latest") {
         $version = "latest"
         $zipUrl = "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-64.zip"
     } else {
