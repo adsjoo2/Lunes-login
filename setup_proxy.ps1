@@ -38,16 +38,28 @@ try {
         throw "Xray 配置生成失败，请检查 NODE_LINK 和 NODE_CERT_SHA256"
     }
 
-    # 默认版本与已验证可用的 v2rayN 核心一致；可用仓库变量 XRAY_VERSION 覆盖。
-    $version = if ($env:XRAY_VERSION) { $env:XRAY_VERSION.Trim() } else { "v26.10.10" }
-    if (-not $version.StartsWith("v")) { $version = "v$version" }
-    if ($version -notmatch '^v\d+\.\d+\.\d+$') {
-        throw "XRAY_VERSION 应为 v26.10.10 这样的版本号"
-    }
+    # 默认使用官方最新发布下载入口；XRAY_VERSION 可指定官方已发布的版本。
+    $version = if ($env:XRAY_VERSION) { $env:XRAY_VERSION.Trim() } else { "latest" }
     $zipPath = Join-Path $runtimeDir "Xray-windows-64.zip"
-    $zipUrl = "https://github.com/XTLS/Xray-core/releases/download/$version/Xray-windows-64.zip"
+    if ([string]::IsNullOrWhiteSpace($version) -or $version -eq "latest") {
+        $version = "latest"
+        $zipUrl = "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-64.zip"
+    } else {
+        if (-not $version.StartsWith("v")) { $version = "v$version" }
+        if ($version -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "XRAY_VERSION 应为 latest 或官方 Releases 中已发布的版本号"
+        }
+        $zipUrl = "https://github.com/XTLS/Xray-core/releases/download/$version/Xray-windows-64.zip"
+    }
     Write-Host "[INFO] 下载 Xray $version (Windows x64)"
-    Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -TimeoutSec 180
+    try {
+        Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -TimeoutSec 180
+    } catch {
+        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+            throw "Xray 下载返回 404 (版本: $version)。请将仓库变量 XRAY_VERSION 清空或设为 latest，并确认官方发布包含 Xray-windows-64.zip"
+        }
+        throw
+    }
     Expand-Archive -Path $zipPath -DestinationPath $runtimeDir -Force
     $exePath = Join-Path $runtimeDir "xray.exe"
     if (-not (Test-Path $exePath -PathType Leaf)) {
